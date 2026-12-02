@@ -10,7 +10,8 @@
     seed() {
       if (!localStorage.getItem(K.patients)) MP.save(K.patients, MP_DATA.patients);
       if (!localStorage.getItem(K.requests)) MP.save(K.requests, []);
-      if (!localStorage.getItem(K.seq)) MP.save(K.seq, 100231);
+      // Each new browser session starts numbering at a different point, so references look unique across demo runs.
+      if (!localStorage.getItem(K.seq)) MP.save(K.seq, 100000 + Math.floor(Math.random() * 800000));
     },
     resetData() { [K.patients, K.requests, K.seq].forEach(k => localStorage.removeItem(k)); MP.seed(); },
 
