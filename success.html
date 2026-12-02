@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediPortal - Request Submitted</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="mp-header"></div>
+<div class="page">
+  <h1>Request Submitted</h1>
+  <div class="msg ok">The medicine request was submitted to the dispensary.</div>
+  <p>Reference number:</p>
+  <p class="ref" id="reference"></p>
+  <table class="grid" style="width:auto">
+    <tr><th>Patient</th><td id="s-patient"></td></tr>
+    <tr><th>Status</th><td id="s-status"></td></tr>
+    <tr><th>Items</th><td id="s-items"></td></tr>
+  </table>
+  <p><button type="button" id="btn-download-pdf" class="primary">Download confirmation (PDF)</button>
+     <a href="requests.html" class="btn" id="link-back-requests">Back to requests</a></p>
+</div>
+<div class="footer">&copy; MediPortal Systems (demo)</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+  MP.requireLogin("requests");
+  const r = MP.findRequest(MP.qs("ref") || "");
+  if (!r) { document.querySelector(".page").innerHTML = "<div class='msg error'>Request not found.</div>"; throw new Error("not found"); }
+  document.getElementById("reference").textContent = r.reference;
+  document.getElementById("s-patient").textContent = r.patient_name + " (" + r.patient_id + ")";
+  document.getElementById("s-status").textContent = MP.statusOf(r);
+  document.getElementById("s-items").innerHTML = r.lines.map(l => MP.esc(l.name + " " + l.strength + " x" + l.quantity + " (repeats " + l.repeats + ")")).join("<br>");
+  document.getElementById("btn-download-pdf").onclick = () => {
+    const pdf = MP.makePdf([
+      "MediPortal - Medicine Request Confirmation", "",
+      "Reference: " + r.reference,
+      "Submitted: " + MP.fmtDate(r.created_at),
+      "Status: " + MP.statusOf(r), "",
+      "Patient: " + r.patient_name + "  ID: " + r.patient_id,
+      "Medical aid: " + r.medical_aid,
+      "Doctor: " + r.doctor_name + "  Practice no: " + r.practice_number,
+      "Prescription date: " + r.rx_date, "",
+      "Items:"
+    ].concat(r.lines.map(l => "  - " + l.name + " " + l.strength + "  qty " + l.quantity + "  repeats " + l.repeats))
+     .concat(["", "Captured by: " + r.captured_by, "", "DEMO SYSTEM - FICTIONAL DATA"]));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(pdf); a.download = r.reference + "-confirmation.pdf";
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+</script>
+</body>
+</html>

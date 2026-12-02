@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediPortal - Back Office</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="mp-header"></div>
+<div class="page">
+  <h1>Back Office: Captured Requests</h1>
+  <p class="small">Data is stored in this browser session only. Each Stubber virtual worker session starts with a clean portal.</p>
+  <table id="bo-requests" class="grid">
+    <thead><tr><th>Reference</th><th>Created</th><th>Patient</th><th>Doctor</th><th>Items</th><th>Prescription file</th><th>Captured by</th><th>Status</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <h2>Patients (<span id="bo-patient-count"></span>)</h2>
+  <table id="bo-patients" class="grid">
+    <thead><tr><th>ID number</th><th>Name</th><th>Medical aid</th><th>Plan</th><th>Member no.</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p><button type="button" id="btn-reset">Reset demo data</button></p>
+</div>
+<div class="footer">&copy; MediPortal Systems (demo)</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+  MP.requireLogin("backoffice");
+  const reqs = MP.requests(), pats = MP.patients();
+  document.querySelector("#bo-requests tbody").innerHTML = reqs.length
+    ? reqs.map(r => "<tr><td>" + r.reference + "</td><td>" + MP.fmtDate(r.created_at) + "</td><td>" + MP.esc(r.patient_name) + "</td><td>" + MP.esc(r.doctor_name) + "</td><td>" + r.lines.map(l => MP.esc(l.name + " " + l.strength + " x" + l.quantity)).join("<br>") + "</td><td>" + MP.esc(r.prescription_file ? r.prescription_file.name : "") + "</td><td>" + MP.esc(r.captured_by) + "</td><td>" + MP.statusOf(r) + "</td></tr>").join("")
+    : "<tr><td colspan='8'><i>No requests captured yet.</i></td></tr>";
+  document.getElementById("bo-patient-count").textContent = pats.length;
+  document.querySelector("#bo-patients tbody").innerHTML = pats.map(p => "<tr><td>" + MP.esc(p.id_number) + "</td><td>" + MP.esc(p.first_name + " " + p.last_name) + "</td><td>" + MP.esc(p.medical_aid) + "</td><td>" + MP.esc(p.plan) + "</td><td>" + MP.esc(p.member_number) + "</td></tr>").join("");
+  document.getElementById("btn-reset").onclick = () => { if (confirm("Reset all demo data in this browser?")) { MP.resetData(); location.reload(); } };
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediPortal - Login</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="login-box">
+  <div class="titlebar"><span class="app">MediPortal</span><span class="ver">v4.2.1</span></div>
+  <div class="inner">
+    <div id="expired-banner" class="msg warn hidden">Your session has expired. Please log in again.</div>
+    <div id="login-error" class="msg error hidden"></div>
+    <form id="login-form" autocomplete="off">
+      <div class="field"><label for="username" class="req">Username</label><input id="username" name="username"></div>
+      <div class="field"><label for="password" class="req">Password</label><input id="password" name="password" type="password"></div>
+      <div class="field" style="flex-direction:row;align-items:center;gap:6px">
+        <input type="checkbox" id="accept-policy" name="accept_policy"><label for="accept-policy" style="font-weight:normal">I accept the Acceptable Use Policy</label>
+      </div>
+      <button type="submit" id="btn-login" class="primary">Log in</button>
+    </form>
+    <p class="small">Demo system. All patient data is fictional.</p>
+  </div>
+</div>
+<div class="footer">&copy; MediPortal Systems (demo) &middot; Unauthorised access is prohibited</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+  MP.seed();
+  const next = MP.qs("next") || "home.html";
+  if (MP.qs("expired")) document.getElementById("expired-banner").classList.remove("hidden");
+  const s = MP.session();
+  if (s && s !== "expired") location.replace(next);
+  document.getElementById("login-form").onsubmit = e => {
+    e.preventDefault();
+    const u = document.getElementById("username").value.trim();
+    const p = document.getElementById("password").value;
+    if (!document.getElementById("accept-policy").checked) return MP.showMsg("login-error", "error", "You must accept the Acceptable Use Policy.");
+    // Simulated server round trip
+    document.getElementById("btn-login").disabled = true;
+    setTimeout(() => {
+      document.getElementById("btn-login").disabled = false;
+      if (!MP.login(u, p)) return MP.showMsg("login-error", "error", "Invalid username or password.");
+      location.href = /^[\w.-]+\.html(\?.*)?$/.test(next) ? next : "home.html";
+    }, 700);
+  };
+</script>
+</body>
+</html>

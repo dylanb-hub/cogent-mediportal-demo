@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediPortal - Home</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="mp-header"></div>
+<div class="page">
+  <h1>Welcome, <span id="welcome-name"></span></h1>
+  <div class="msg warn">Scheduled maintenance: Sunday 02:00-04:00. The system will be unavailable.</div>
+  <table class="grid" style="width:auto">
+    <tr><th>Registered patients</th><td id="count-patients"></td></tr>
+    <tr><th>Medicine requests (total)</th><td id="count-requests"></td></tr>
+  </table>
+  <h2>Quick links</h2>
+  <p><a href="patients.html" id="link-find-patient">Find a patient</a> &middot; <a href="register.html" id="link-register">Register a patient</a> &middot; <a href="requests.html" id="link-requests">Medicine requests</a> &middot; <a href="status.html" id="link-status">Check request status</a></p>
+</div>
+<div class="footer">&copy; MediPortal Systems (demo)</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+  const s = MP.requireLogin("home");
+  document.getElementById("welcome-name").textContent = s.display;
+  document.getElementById("count-patients").textContent = MP.patients().length;
+  document.getElementById("count-requests").textContent = MP.requests().length;
+</script>
+</body>
+</html>

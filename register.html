@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediPortal - Register Patient</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="mp-header"></div>
+<div class="page">
+  <h1>Register New Patient</h1>
+  <div id="form-errors" class="hidden"></div>
+  <form id="register-form" autocomplete="off" novalidate>
+    <fieldset>
+      <legend>1. Personal details</legend>
+      <div class="row">
+        <div class="field"><label for="first_name" class="req">First name</label><input id="first_name" name="first_name"></div>
+        <div class="field"><label for="last_name" class="req">Surname</label><input id="last_name" name="last_name"></div>
+        <div class="field"><label for="id_number" class="req">SA ID number</label><input id="id_number" name="id_number" maxlength="13"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="dob" class="req">Date of birth</label><input id="dob" name="dob" type="date"></div>
+        <div class="field"><label for="gender" class="req">Gender</label>
+          <select id="gender" name="gender"><option value="">-- Select --</option><option>Female</option><option>Male</option><option>Other</option></select></div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>2. Contact details</legend>
+      <div class="row">
+        <div class="field"><label for="phone" class="req">Mobile number</label><input id="phone" name="phone"></div>
+        <div class="field"><label for="email">Email</label><input id="email" name="email" type="email"></div>
+      </div>
+      <div class="row">
+        <div class="field" style="flex:1"><label for="address">Street address</label><input id="address" name="address"></div>
+        <div class="field"><label for="province" class="req">Province</label><select id="province" name="province"><option value="">-- Select --</option></select></div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>3. Medical aid</legend>
+      <div class="row">
+        <div class="field"><label for="medical_aid" class="req">Medical aid scheme</label><select id="medical_aid" name="medical_aid"><option value="">-- Select --</option></select></div>
+        <div class="field"><label for="plan" class="req">Plan / option</label><select id="plan" name="plan" disabled><option value="">-- Select scheme first --</option></select></div>
+        <div class="field"><label for="member_number" id="member-label" class="req">Member number</label><input id="member_number" name="member_number"></div>
+      </div>
+    </fieldset>
+    <button type="submit" id="btn-save-patient" class="primary">Save patient</button>
+    <a href="patients.html" class="btn" id="btn-cancel-register">Cancel</a>
+  </form>
+</div>
+<div class="footer">&copy; MediPortal Systems (demo)</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+  MP.requireLogin("patients");
+  const $ = id => document.getElementById(id);
+  MP_DATA.provinces.forEach(p => $("province").add(new Option(p, p)));
+  Object.keys(MP_DATA.medicalAids).forEach(a => $("medical_aid").add(new Option(a, a)));
+  if (MP.qs("id")) $("id_number").value = MP.qs("id");
+
+  // Dependent dropdown: plans load after a delay, like a slow back-end call.
+  $("medical_aid").onchange = () => {
+    const aid = $("medical_aid").value, plan = $("plan");
+    plan.disabled = true;
+    plan.innerHTML = '<option value="">Loading plans...</option>';
+    setTimeout(() => {
+      plan.innerHTML = '<option value="">-- Select --</option>';
+      (MP_DATA.medicalAids[aid] || []).forEach(p => plan.add(new Option(p, p)));
+      plan.disabled = !aid;
+      if (aid === "Private (cash)") plan.value = "Cash patient";
+    }, 600);
+    $("member-label").className = aid === "Private (cash)" ? "" : "req";
+  };
+
+  $("register-form").onsubmit = e => {
+    e.preventDefault();
+    const v = id => $(id).value.trim();
+    const errs = [];
+    ["first_name", "last_name", "id_number", "dob", "gender", "phone", "province", "medical_aid", "plan"].forEach(f => { if (!v(f)) errs.push(document.querySelector("label[for=" + f + "]").textContent + " is required."); });
+    if (v("id_number") && !/^\d{13}$/.test(v("id_number"))) errs.push("SA ID number must be 13 digits.");
+    if (v("id_number") && v("dob") && v("id_number").slice(0, 6) !== v("dob").replace(/-/g, "").slice(2)) errs.push("Date of birth does not match the ID number (first 6 digits must be YYMMDD).");
+    if (v("medical_aid") && v("medical_aid") !== "Private (cash)" && !v("member_number")) errs.push("Member number is required for medical aid patients.");
+    if (v("id_number") && MP.findPatient(v("id_number"))) errs.push("A patient with this ID number already exists.");
+    if (errs.length) { MP.showMsg("form-errors", "error", "<b>Please correct the following:</b><ul id='error-list'>" + errs.map(x => "<li>" + MP.esc(x) + "</li>").join("") + "</ul>"); window.scrollTo(0, 0); return; }
+    const p = {}; ["first_name", "last_name", "id_number", "dob", "gender", "phone", "email", "address", "province", "medical_aid", "plan", "member_number"].forEach(f => p[f] = v(f));
+    MP.addPatient(p);
+    location.href = "patients.html?registered=1&q=" + encodeURIComponent(p.id_number);
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediPortal - Patients</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="mp-header"></div>
+<div class="page">
+  <h1>Patient Search</h1>
+  <div id="flash" class="hidden"></div>
+  <form id="search-form" class="row" style="align-items:flex-end">
+    <div class="field"><label for="search-id">SA ID number</label><input id="search-id" name="search_id" maxlength="13"></div>
+    <div class="field"><label for="search-surname">or Surname</label><input id="search-surname" name="search_surname"></div>
+    <div><button type="submit" id="btn-search" class="primary">Search</button></div>
+  </form>
+  <div id="searching" class="loading hidden">Searching patient registry...</div>
+  <div id="no-results" class="hidden">
+    <div class="msg warn">No patient found matching your search.</div>
+    <a id="btn-register" class="btn" href="register.html">Register new patient</a>
+  </div>
+  <table id="results" class="grid hidden">
+    <thead><tr><th>ID number</th><th>Surname</th><th>First name</th><th>Date of birth</th><th>Medical aid</th><th>Plan</th><th>Action</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</div>
+<div class="footer">&copy; MediPortal Systems (demo)</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+  MP.requireLogin("patients");
+  const form = document.getElementById("search-form");
+  function search() {
+    const id = document.getElementById("search-id").value.trim();
+    const sn = document.getElementById("search-surname").value.trim().toLowerCase();
+    document.getElementById("results").classList.add("hidden");
+    document.getElementById("no-results").classList.add("hidden");
+    if (!id && !sn) return;
+    document.getElementById("searching").classList.remove("hidden");
+    setTimeout(() => { // simulated slow registry lookup
+      document.getElementById("searching").classList.add("hidden");
+      const found = MP.patients().filter(p => (id && p.id_number === id) || (!id && sn && p.last_name.toLowerCase().includes(sn)));
+      if (!found.length) {
+        document.getElementById("btn-register").href = "register.html" + (id ? "?id=" + encodeURIComponent(id) : "");
+        return document.getElementById("no-results").classList.remove("hidden");
+      }
+      const tb = document.querySelector("#results tbody");
+      tb.innerHTML = found.map(p => "<tr data-id='" + MP.esc(p.id_number) + "'><td class='c-id'>" + MP.esc(p.id_number) + "</td><td class='c-surname'>" + MP.esc(p.last_name) + "</td><td>" + MP.esc(p.first_name) + "</td><td>" + MP.esc(p.dob) + "</td><td>" + MP.esc(p.medical_aid) + "</td><td>" + MP.esc(p.plan) + "</td><td><a class='new-request' href='request.html?patient=" + encodeURIComponent(p.id_number) + "'>New medicine request</a></td></tr>").join("");
+      document.getElementById("results").classList.remove("hidden");
+    }, 900);
+  }
+  form.onsubmit = e => { e.preventDefault(); search(); };
+  const q = MP.qs("q");
+  if (q) { document.getElementById("search-id").value = q; search(); }
+  if (MP.qs("registered")) MP.showMsg("flash", "ok", "Patient registered successfully.");
+</script>
+</body>
+</html>

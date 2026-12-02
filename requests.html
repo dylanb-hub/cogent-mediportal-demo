@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediPortal - Medicine Requests</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="mp-header"></div>
+<div class="page">
+  <h1>Medicine Requests</h1>
+  <form id="start-form" class="row" style="align-items:flex-end">
+    <div class="field"><label for="start-patient-id" class="req">Patient SA ID number</label><input id="start-patient-id" name="patient_id" maxlength="13"></div>
+    <div><button type="submit" id="btn-new-request" class="primary">New medicine request</button></div>
+  </form>
+  <div id="start-error" class="hidden"></div>
+  <h2>Recent requests</h2>
+  <table id="request-list" class="grid">
+    <thead><tr><th>Reference</th><th>Patient</th><th>ID number</th><th>Items</th><th>Created</th><th>Status</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</div>
+<div class="footer">&copy; MediPortal Systems (demo)</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+  MP.requireLogin("requests");
+  const rows = MP.requests();
+  document.querySelector("#request-list tbody").innerHTML = rows.length
+    ? rows.map(r => "<tr><td><a href='status.html?ref=" + r.reference + "'>" + r.reference + "</a></td><td>" + MP.esc(r.patient_name) + "</td><td>" + MP.esc(r.patient_id) + "</td><td>" + r.lines.length + "</td><td>" + MP.fmtDate(r.created_at) + "</td><td>" + MP.statusOf(r) + "</td></tr>").join("")
+    : "<tr><td colspan='6'><i>No requests captured yet.</i></td></tr>";
+  document.getElementById("start-form").onsubmit = e => {
+    e.preventDefault();
+    const id = document.getElementById("start-patient-id").value.trim();
+    if (!MP.findPatient(id)) return MP.showMsg("start-error", "error", "Patient not found. <a href='register.html?id=" + encodeURIComponent(id) + "' id='link-register-from-request'>Register patient</a> first.");
+    location.href = "request.html?patient=" + encodeURIComponent(id);
+  };
+</script>
+</body>
+</html>

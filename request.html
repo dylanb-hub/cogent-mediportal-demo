@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediPortal - New Medicine Request</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="mp-header"></div>
+<div class="page">
+  <h1>New Medicine Request</h1>
+  <div id="patient-banner" class="banner"></div>
+  <div id="form-errors" class="hidden"></div>
+  <form id="request-form" autocomplete="off" novalidate>
+    <fieldset>
+      <legend>1. Prescriber</legend>
+      <div class="row">
+        <div class="field"><label for="doctor_name" class="req">Prescribing doctor</label><input id="doctor_name" name="doctor_name"></div>
+        <div class="field"><label for="practice_number" class="req">Practice number</label><input id="practice_number" name="practice_number" maxlength="7"></div>
+        <div class="field"><label for="rx_date" class="req">Prescription date</label><input id="rx_date" name="rx_date" type="date"></div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>2. Medicines</legend>
+      <div id="grid-loading" class="loading">Loading medicine catalogue...</div>
+      <div id="grid-wrap" class="hidden">
+        <table id="lines" class="grid">
+          <thead><tr><th style="width:38%">Medicine</th><th>Strength</th><th>Quantity</th><th>Repeats</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <button type="button" id="btn-add-line">+ Add line</button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>3. Prescription document</legend>
+      <div class="row">
+        <div class="field"><label for="prescription_file" class="req">Upload prescription (PDF, JPG, PNG)</label><input id="prescription_file" name="prescription_file" type="file" accept=".pdf,.jpg,.jpeg,.png"></div>
+        <div class="field" style="flex:1"><label for="notes">Notes</label><textarea id="notes" name="notes" rows="2"></textarea></div>
+      </div>
+    </fieldset>
+    <button type="submit" id="btn-submit" class="primary">Submit request</button>
+    <a href="requests.html" class="btn">Cancel</a>
+  </form>
+</div>
+
+<div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="modal">
+    <div class="titlebar"><span class="app" id="confirm-title">Confirm medicine request</span></div>
+    <div class="body" id="confirm-summary"></div>
+    <div class="actions">
+      <span id="confirm-progress" class="small hidden">Submitting to dispensary... </span>
+      <button type="button" id="btn-cancel-confirm">Back</button>
+      <button type="button" id="btn-confirm" class="primary">Confirm &amp; submit</button>
+    </div>
+  </div>
+</div>
+
+<div class="footer">&copy; MediPortal Systems (demo)</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+  MP.requireLogin("requests");
+  const $ = id => document.getElementById(id);
+  const patient = MP.findPatient(MP.qs("patient") || "");
+  if (!patient) {
+    document.querySelector(".page").innerHTML = "<h1>New Medicine Request</h1><div class='msg error' id='no-patient'>No patient selected or patient not found. <a href='patients.html'>Search for a patient</a>.</div>";
+    throw new Error("no patient");
+  }
+  $("patient-banner").innerHTML = "<b>Patient:</b> <span id='banner-name'>" + MP.esc(patient.first_name + " " + patient.last_name) + "</span> &nbsp; <b>ID:</b> <span id='banner-id'>" + MP.esc(patient.id_number) + "</span> &nbsp; <b>Medical aid:</b> " + MP.esc(patient.medical_aid + " / " + patient.plan) + (patient.member_number ? " (" + MP.esc(patient.member_number) + ")" : "");
+
+  let lineSeq = 0;
+  function addLine() {
+    const i = lineSeq++;
+    const tr = document.createElement("tr");
+    tr.className = "line"; tr.dataset.line = i;
+    tr.innerHTML =
+      "<td><div class='ac-wrap'><input class='med-name' id='med-name-" + i + "' placeholder='Type to search...' style='width:100%'><ul class='ac-list hidden'></ul></div></td>" +
+      "<td><select class='med-strength' id='med-strength-" + i + "' disabled><option value=''>--</option></select></td>" +
+      "<td><input class='med-qty' id='med-qty-" + i + "' type='number' min='1' value='30' style='width:70px'></td>" +
+      "<td><select class='med-repeats' id='med-repeats-" + i + "'>" + [0, 1, 2, 3, 4, 5].map(n => "<option>" + n + "</option>").join("") + "</select></td>" +
+      "<td><button type='button' class='remove-line' title='Remove line'>&times;</button></td>";
+    const name = tr.querySelector(".med-name"), list = tr.querySelector(".ac-list"), strength = tr.querySelector(".med-strength");
+    let timer;
+    name.addEventListener("input", () => {
+      tr.dataset.code = ""; strength.disabled = true; strength.innerHTML = "<option value=''>--</option>";
+      clearTimeout(timer);
+      const q = name.value.trim().toLowerCase();
+      if (q.length < 2) return list.classList.add("hidden");
+      timer = setTimeout(() => { // autocomplete appears after a short delay
+        const hits = MP_DATA.medicines.filter(m => m.name.toLowerCase().includes(q));
+        list.innerHTML = hits.length ? hits.map(m => "<li class='ac-item' data-code='" + m.code + "'>" + m.name + " (" + m.form + ")" + (m.in_stock ? "" : "<span class='oos'>[low stock]</span>") + "</li>").join("") : "<li class='small' style='padding:3px 6px'>No matches</li>";
+        list.classList.remove("hidden");
+      }, 400);
+    });
+    list.addEventListener("click", e => {
+      const li = e.target.closest(".ac-item"); if (!li) return;
+      const m = MP.medicine(li.dataset.code);
+      tr.dataset.code = m.code; name.value = m.name + " (" + m.form + ")";
+      strength.innerHTML = "<option value=''>-- Select --</option>" + m.strengths.map(s => "<option>" + s + "</option>").join("");
+      strength.disabled = false; if (m.strengths.length === 1) strength.value = m.strengths[0];
+      list.classList.add("hidden");
+    });
+    name.addEventListener("blur", () => setTimeout(() => list.classList.add("hidden"), 200));
+    tr.querySelector(".remove-line").onclick = () => { if (document.querySelectorAll("#lines tbody tr").length > 1) tr.remove(); };
+    document.querySelector("#lines tbody").appendChild(tr);
+  }
+  setTimeout(() => { $("grid-loading").classList.add("hidden"); $("grid-wrap").classList.remove("hidden"); addLine(); }, 1500);
+  $("btn-add-line").onclick = addLine;
+
+  function collect() {
+    const lines = [...document.querySelectorAll("#lines tbody tr")].map(tr => {
+      const m = MP.medicine(tr.dataset.code || "");
+      return { code: tr.dataset.code || "", name: m ? m.name : tr.querySelector(".med-name").value.trim(), form: m ? m.form : "", strength: tr.querySelector(".med-strength").value, quantity: Number(tr.querySelector(".med-qty").value), repeats: Number(tr.querySelector(".med-repeats").value) };
+    });
+    const f = $("prescription_file").files[0];
+    return { doctor_name: $("doctor_name").value.trim(), practice_number: $("practice_number").value.trim(), rx_date: $("rx_date").value, notes: $("notes").value.trim(), prescription_file: f ? { name: f.name, size: f.size } : null, lines };
+  }
+  function validate(r) {
+    const e = [];
+    if (!r.doctor_name) e.push("Prescribing doctor is required.");
+    if (!/^\d{7}$/.test(r.practice_number)) e.push("Practice number must be 7 digits.");
+    if (!r.rx_date) e.push("Prescription date is required.");
+    else {
+      const d = new Date(r.rx_date), now = new Date(), six = new Date(); six.setMonth(six.getMonth() - 6);
+      if (d > now) e.push("Prescription date cannot be in the future.");
+      if (d < six) e.push("Prescription has expired (older than 6 months).");
+    }
+    if (!r.prescription_file) e.push("A prescription document must be uploaded.");
+    r.lines.forEach((l, i) => {
+      if (!l.code) e.push("Line " + (i + 1) + ": select a medicine from the list.");
+      else if (!l.strength) e.push("Line " + (i + 1) + ": select a strength.");
+      if (!(l.quantity > 0)) e.push("Line " + (i + 1) + ": quantity must be at least 1.");
+    });
+    return e;
+  }
+  let pending;
+  $("request-form").onsubmit = ev => {
+    ev.preventDefault();
+    $("form-errors").classList.add("hidden");
+    const r = collect(), errs = validate(r);
+    if (errs.length) { MP.showMsg("form-errors", "error", "<b>Please correct the following:</b><ul id='error-list'>" + errs.map(x => "<li>" + MP.esc(x) + "</li>").join("") + "</ul>"); window.scrollTo(0, 0); return; }
+    pending = r;
+    $("confirm-summary").innerHTML = "<p><b>Patient:</b> " + MP.esc(patient.first_name + " " + patient.last_name) + " (" + patient.id_number + ")<br><b>Doctor:</b> " + MP.esc(r.doctor_name) + " (" + r.practice_number + ")<br><b>Rx date:</b> " + r.rx_date + "</p><table class='grid'><tr><th>Medicine</th><th>Strength</th><th>Qty</th><th>Repeats</th></tr>" + r.lines.map(l => "<tr><td>" + MP.esc(l.name) + "</td><td>" + l.strength + "</td><td>" + l.quantity + "</td><td>" + l.repeats + "</td></tr>").join("") + "</table><p>Submit this request to the dispensary?</p>";
+    $("confirm-modal").classList.remove("hidden");
+  };
+  $("btn-cancel-confirm").onclick = () => $("confirm-modal").classList.add("hidden");
+  $("btn-confirm").onclick = () => {
+    $("btn-confirm").disabled = true; $("confirm-progress").classList.remove("hidden");
+    setTimeout(() => {
+      $("btn-confirm").disabled = false; $("confirm-progress").classList.add("hidden");
+      $("confirm-modal").classList.add("hidden");
+      const oos = pending.lines.filter(l => !MP.medicine(l.code).in_stock);
+      if (oos.length) {
+        MP.showMsg("form-errors", "error", "<b>Request rejected by dispensary [OOS-412]:</b> <span id='oos-items'>" + oos.map(l => MP.esc(l.name + " " + l.strength)).join(", ") + "</span> currently out of stock. Remove or replace the item(s) and resubmit.");
+        window.scrollTo(0, 0); return;
+      }
+      const saved = MP.addRequest(Object.assign({ patient_id: patient.id_number, patient_name: patient.first_name + " " + patient.last_name, medical_aid: patient.medical_aid, captured_by: MP.session().username }, pending));
+      location.href = "success.html?ref=" + saved.reference;
+    }, 1000);
+  };
+</script>
+</body>
+</html>

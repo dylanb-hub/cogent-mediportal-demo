@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediPortal - Request Status</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="mp-header"></div>
+<div class="page">
+  <h1>Request Status Enquiry</h1>
+  <form id="status-form" class="row" style="align-items:flex-end">
+    <div class="field"><label for="ref-search" class="req">Reference number</label><input id="ref-search" name="reference" placeholder="MR-000000"></div>
+    <div><button type="submit" id="btn-status-search" class="primary">Check status</button></div>
+  </form>
+  <div id="status-error" class="hidden"></div>
+  <table id="status-result" class="grid hidden" style="width:auto">
+    <tr><th>Reference</th><td id="r-ref"></td></tr>
+    <tr><th>Patient</th><td id="r-patient"></td></tr>
+    <tr><th>Status</th><td id="r-status"></td></tr>
+    <tr><th>Submitted</th><td id="r-created"></td></tr>
+    <tr><th>Items</th><td id="r-items"></td></tr>
+  </table>
+</div>
+<div class="footer">&copy; MediPortal Systems (demo)</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script>
+  MP.requireLogin("status");
+  const $ = id => document.getElementById(id);
+  function check() {
+    $("status-error").classList.add("hidden"); $("status-result").classList.add("hidden");
+    const r = MP.findRequest($("ref-search").value);
+    if (!r) return MP.showMsg("status-error", "error", "No request found with that reference.");
+    $("r-ref").textContent = r.reference; $("r-patient").textContent = r.patient_name + " (" + r.patient_id + ")";
+    $("r-status").textContent = MP.statusOf(r); $("r-created").textContent = MP.fmtDate(r.created_at);
+    $("r-items").innerHTML = r.lines.map(l => MP.esc(l.name + " " + l.strength + " x" + l.quantity)).join("<br>");
+    $("status-result").classList.remove("hidden");
+  }
+  $("status-form").onsubmit = e => { e.preventDefault(); check(); };
+  if (MP.qs("ref")) { $("ref-search").value = MP.qs("ref"); check(); }
+</script>
+</body>
+</html>
